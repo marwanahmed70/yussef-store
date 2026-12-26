@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>متجر إكسسوارات الموبايل</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+  <!-- نافذة البداية: اختيار نوع العميل (زبون / محل) -->
+  <div id="roleModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>أهلاً بك في متجرنا</h2>
+      <p>من فضلك اختر نوع الحساب لعرض الأسعار المناسبة لك:</p>
+
+      <div id="roleSelection" class="role-buttons">
+        <button id="btnSelectRetail" class="role-btn">
+          <span class="icon">👤</span>
+          <strong>زبون (قطاعي)</strong>
+          <small>تصفح مباشر بأسعار القطاعي</small>
+        </button>
+
+        <button id="btnSelectWholesale" class="role-btn wholesale">
+          <span class="icon">🏪</span>
+          <strong>محل / تاجر (جملة)</strong>
+          <small>سجّل بيانات محلك لعرض أسعار الجملة</small>
+        </button>
+      </div>
+
+      <!-- نموذج تسجيل بيانات المحل -->
+      <form id="shopForm" class="shop-form hidden">
+        <h3>بيانات المحل</h3>
+        <input type="text" id="shopName" placeholder="اسم المحل" required />
+        <input type="text" id="ownerName" placeholder="اسم صاحب المحل / المسؤول" required />
+        <input type="tel" id="shopPhone" placeholder="رقم الموبايل (واتساب)" required />
+        <input type="text" id="shopAddress" placeholder="عنوان / مكان المحل بالتفصيل" required />
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">دخول بأسعار الجملة</button>
+          <button type="button" id="btnBackToRoles" class="btn-secondary">رجوع</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- الهيدر -->
+  <header class="header">
+    <div class="container header-content">
+      <div class="logo">
+        <h1>إكسسواري <span>Store</span></h1>
+      </div>
+
+      <div class="header-actions">
+        <button id="switchRoleBtn" class="role-badge">نوع الحساب: ...</button>
+        <button id="openCartBtn" class="cart-btn">
+          🛒 السلة <span id="cartCount">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- البحث والأقسام -->
+  <section class="filters container">
+    <input type="text" id="searchInput" placeholder="ابحث عن سماعة، شاحن، كابل..." />
+    <div class="categories" id="categoryTabs">
+      <button class="cat-btn active" data-cat="all">الكل</button>
+      <button class="cat-btn" data-cat="إيربودز">إيربودز</button>
+      <button class="cat-btn" data-cat="سماعات">سماعات</button>
+      <button class="cat-btn" data-cat="شواحن">شواحن</button>
+      <button class="cat-btn" data-cat="كابلات">كابلات ووصلات</button>
+    </div>
+  </section>
+
+  <!-- شبكة المنتجات -->
+  <main class="container">
+    <div id="productsGrid" class="products-grid">
+      <!-- المنتجات هتتحمل هنا من Firebase -->
+    </div>
+  </main>
+
+  <!-- سلة التسوق الجانبية (Drawer) -->
+  <aside id="cartDrawer" class="cart-drawer hidden">
+    <div class="cart-header">
+      <h3>سلة المشتريات</h3>
+      <button id="closeCartBtn" class="close-btn">×</button>
+    </div>
+
+    <div id="cartItems" class="cart-items"></div>
+
+    <div class="cart-footer">
+      <div class="cart-total">
+        <span>الإجمالي:</span>
+        <strong id="cartTotalPrice">0 جنيه</strong>
+      </div>
+
+      <!-- بيانات الزبون العادي عند إتمام الطلب (تظهر فقط للقطاعي) -->
+      <div id="retailCheckoutFields" class="checkout-fields">
+        <input type="text" id="customerName" placeholder="الاسم بالكامل" />
+        <input type="tel" id="customerPhone" placeholder="رقم الموبايل" />
+        <input type="text" id="customerAddress" placeholder="عنوان التوصيل" />
+      </div>
+
+      <button id="checkoutWhatsAppBtn" class="btn-whatsapp">
+        إتمام الطلب عبر واتساب
+      </button>
+    </div>
+  </aside>
+  <div id="cartOverlay" class="drawer-overlay hidden"></div>
+
+  <!-- ويدجت شات واتساب عائم -->
+  <div class="wa-widget">
+    <div id="waBox" class="wa-box hidden">
+      <div class="wa-box-header">
+        <span>تواصل معنا مباشرة</span>
+        <button id="closeWaBox">×</button>
+      </div>
+      <div class="wa-box-body">
+        <p>أهلاً بك! عندك استفسار عن منتج أو سعر جملة؟ اكتب رسالتك وهتفتح فوراً على واتساب.</p>
+        <textarea id="waQuickMsg" rows="3" placeholder="اكتب استفسارك هنا..."></textarea>
+        <button id="sendWaQuickBtn" class="btn-whatsapp">إرسال على واتساب</button>
+      </div>
+    </div>
+    <button id="toggleWaBtn" class="wa-float-btn" title="تواصل واتساب">💬</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

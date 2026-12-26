@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم المتجر</title>
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    .admin-tabs { display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
+    .tab-btn { padding: 10px 20px; border: 1px solid var(--border); background: var(--card); border-radius: 10px; cursor: pointer; font-weight: 700; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .admin-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .form-grid input, .form-grid select { padding: 10px; border: 1px solid var(--border); border-radius: 10px; width: 100%; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 600px; }
+    th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .btn-danger { background: #ef4444; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .badge { padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+    .badge-retail { background: #dbeafe; color: #1e40af; }
+    .badge-wholesale { background: #dcfce7; color: #166534; }
+    .order-items-list { font-size: 0.82rem; color: var(--muted); list-style: none; }
+    .login-box { max-width: 380px; margin: 100px auto; text-align: center; }
+    .login-box input { width: 100%; padding: 12px; margin: 12px 0; border: 1px solid var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- شاشة دخول الأدمن البسيطة -->
+  <div id="adminLogin" class="admin-card login-box">
+    <h2>دخول لوحة التحكم</h2>
+    <p style="color:var(--muted);font-size:0.85rem;">أدخل كلمة مرور الإدارة</p>
+    <input type="password" id="adminPassInput" placeholder="كلمة المرور" />
+    <button id="adminLoginBtn" class="btn-primary" style="width:100%;">دخول</button>
+  </div>
+
+  <!-- محتوى لوحة التحكم -->
+  <div id="adminApp" class="hidden">
+    <header class="header">
+      <div class="container header-content">
+        <div class="logo"><h1>لوحة <span>الإدارة</span></h1></div>
+        <div class="header-actions">
+          <a href="index.html" class="role-badge" style="text-decoration:none;">عرض المتجر ↗</a>
+          <button id="logoutBtn" class="btn-secondary">خروج</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- التبويبات -->
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="productsTab">إدارة المنتجات</button>
+        <button class="tab-btn" data-tab="ordersTab">الطلبات الواردة</button>
+        <button class="tab-btn" data-tab="shopsTab">المحلات المسجلة</button>
+      </div>
+
+      <!-- تبويب المنتجات -->
+      <section id="productsTab">
+        <div class="admin-card">
+          <h3 style="margin-bottom:14px;">إضافة منتج جديد</h3>
+          <form id="addProductForm">
+            <div class="form-grid">
+              <input type="text" id="prodName" placeholder="اسم المنتج (مثال: إيربودز برو)" required />
+              <select id="prodCategory" required>
+                <option value="إيربودز">إيربودز</option>
+                <option value="سماعات">سماعات</option>
+                <option value="شواحن">شواحن</option>
+                <option value="كابلات">كابلات ووصلات</option>
+              </select>
+              <input type="number" id="prodRetail" placeholder="سعر القطاعي (جنيه)" required min="1" />
+              <input type="number" id="prodWholesale" placeholder="سعر الجملة (جنيه)" required min="1" />
+              <input type="url" id="prodImage" placeholder="رابط صورة المنتج (اختياري)" />
+            </div>
+            <button type="submit" class="btn-primary">حفظ المنتج في المتجر</button>
+          </form>
+        </div>
+
+        <div class="admin-card table-wrap">
+          <h3 style="margin-bottom:14px;">المنتجات الحالية</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>المنتج</th>
+                <th>القسم</th>
+                <th>سعر القطاعي</th>
+                <th>سعر الجملة</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- تبويب الطلبات -->
+      <section id="ordersTab" class="hidden">
+        <div class="admin-card table-wrap">
+          <h3 style="margin-bottom:14px;">سجل الطلبات</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>نوع العميل</th>
+                <th>بيانات العميل / المحل</th>
+                <th>المنتجات</th>
+                <th>الإجمالي</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- تبويب المحلات -->
+      <section id="shopsTab" class="hidden">
+        <div class="admin-card table-wrap">
+          <h3 style="margin-bottom:14px;">المحلات المسجلة</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>اسم المحل</th>
+                <th>المسؤول</th>
+                <th>رقم الهاتف</th>
+                <th>العنوان</th>
+              </tr>
+            </thead>
+            <tbody id="shopsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

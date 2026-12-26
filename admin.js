@@ -1,0 +1,176 @@
+// admin.js
+import { db } from "./firebase-config.js";
+import {
+  collection, getDocs, addDoc, deleteDoc, doc, serverTimestamp, query, orderBy
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// كلمة مرور بسيطة للوحة التحكم (يمكنك تغييرها، ولحماية أعلى يفضل Firebase Auth)
+const ADMIN_PASS = "123456";
+
+const adminLogin = document.getElementById("adminLogin");
+const adminApp = document.getElementById("adminApp");
+
+if (sessionStorage.getItem("admin_auth") === "true") {
+  showAdmin();
+}
+
+document.getElementById("adminLoginBtn").addEventListener("click", () => {
+  const val = document.getElementById("adminPassInput").value;
+  if (val === ADMIN_PASS) {
+    sessionStorage.setItem("admin_auth", "true");
+    showAdmin();
+  } else {
+    alert("كلمة المرور غير صحيحة");
+  }
+});
+
+document.getElementById("logoutBtn").addEventListener("click", () => {
+  sessionStorage.removeItem("admin_auth");
+  location.reload();
+});
+
+function showAdmin() {
+  adminLogin.classList.add("hidden");
+  adminApp.classList.remove("hidden");
+  loadProducts();
+  loadOrders();
+  loadShops();
+}
+
+// التبديل بين التبويبات
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    ["productsTab", "ordersTab", "shopsTab"].forEach(id => {
+      document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.tab);
+    });
+  });
+});
+
+// 1. إدارة المنتجات
+document.getElementById("addProductForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const data = {
+    name: document.getElementById("prodName").value.trim(),
+    category: document.getElementById("prodCategory").value,
+    retailPrice: Number(document.getElementById("prodRetail").value),
+    wholesalePrice: Number(document.getElementById("prodWholesale").value),
+    imageUrl: document.getElementById("prodImage").value.trim() || "https://via.placeholder.com/300x200?text=Product",
+    createdAt: serverTimestamp()
+  };
+
+  try {
+    await addDoc(collection(db, "products"), data);
+    e.target.reset();
+    loadProducts();
+    alert("تم إضافة المنتج بنجاح!");
+  } catch (err) {
+    alert("خطأ في الاتصال بـ Firebase: " + err.message);
+  }
+});
+
+async function loadProducts() {
+  const tbody = document.getElementById("productsTableBody");
+  tbody.innerHTML = "<tr><td colspan='5'>جاري التحميل...</td></tr>";
+  try {
+    const snap = await getDocs(collection(db, "products"));
+    if (snap.empty) {
+      tbody.innerHTML = "<tr><td colspan='5'>لا توجد منتجات مضافة بعد.</td></tr>";
+      return;
+    }
+    tbody.innerHTML = snap.docs.map(d => {
+      const p = d.data();
+      return `
+        <tr>
+          <td><strong>${p.name}</strong></td>
+          <td>${p.category}</td>
+          <td>${p.retailPrice} جنيه</td>
+          <td>${p.wholesalePrice} جنيه</td>
+          <td><button class="btn-danger" onclick="window.removeProduct('${d.id}')">حذف</button></td>
+        </tr>
+      `;
+    }).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan='5'>تأكد من إعدادات Firebase: ${err.message}</td></tr>`;
+  }
+}
+
+window.removeProduct = async (id) => {
+  if (!confirm("متأكد من حذف المنتج؟")) return;
+  await deleteDoc(doc(db, "products", id));
+  loadProducts();
+};
+
+// 2. عرض الطلبات
+async function loadOrders() {
+  const tbody = document.getElementById("ordersTableBody");
+  tbody.innerHTML = "<tr><td colspan='5'>جاري التحميل...</td></tr>";
+  try {
+    const q = query(collection(db, "orders"), orderBy("createdAt", "desc"));
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      tbody.innerHTML = "<tr><td colspan='5'>لا توجد طلبات حتى الآن.</td></tr>";
+      return;
+    }
+    tbody.innerHTML = snap.docs.map(d => {
+      const o = d.data();
+      const isShop = o.customerType === "wholesale";
+      const badge = isShop
+        ? `<span class="badge badge-wholesale">محل (جملة)</span>`
+        : `<span class="badge badge-retail">زبون (قطاعي)</span>`;
+
+      const info = isShop
+        ? `<strong>${o.customerInfo.shopName}</strong><br>${o.customerInfo.ownerName} - ${o.customerInfo.phone}<br>${o.customerInfo.address}`
+        : `<strong>${o.customerInfo.name}</strong><br>${o.customerInfo.phone}<br>${o.customerInfo.address}`;
+
+      const itemsHtml = (o.items || [])
+        .map(i => `<li>• ${i.qty}x ${i.name} (${i.unitPrice} ج)</li>`)
+        .join("");
+
+      return `
+        <tr>
+          <td>${badge}</td>
+          <td>${info}</td>
+          <td><ul class="order-items-list">${itemsHtml}</ul></td>
+          <td><strong>${o.totalPrice} جنيه</strong></td>
+          <td><button class="btn-danger" onclick="window.removeOrder('${d.id}')">حذف</button></td>
+        </tr>
+      `;
+    }).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan='5'>خطأ: ${err.message}</td></tr>`;
+  }
+}
+
+window.removeOrder = async (id) => {
+  if (!confirm("حذف هذا الطلب من السجل؟")) return;
+  await deleteDoc(doc(db, "orders", id));
+  loadOrders();
+};
+
+// 3. عرض المحلات المسجلة
+async function loadShops() {
+  const tbody = document.getElementById("shopsTableBody");
+  tbody.innerHTML = "<tr><td colspan='4'>جاري التحميل...</td></tr>";
+  try {
+    const snap = await getDocs(collection(db, "shops"));
+    if (snap.empty) {
+      tbody.innerHTML = "<tr><td colspan='4'>لا توجد محلات مسجلة بعد.</td></tr>";
+      return;
+    }
+    tbody.innerHTML = snap.docs.map(d => {
+      const s = d.data();
+      return `
+        <tr>
+          <td><strong>${s.shopName}</strong></td>
+          <td>${s.ownerName}</td>
+          <td>${s.phone}</td>
+          <td>${s.address}</td>
+        </tr>
+      `;
+    }).join("");
+  } catch (err) {
+    tbody.innerHTML = `<tr><td colspan='4'>خطأ: ${err.message}</td></tr>`;
+  }
+}
