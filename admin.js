@@ -4,11 +4,20 @@ import {
   collection, getDocs, addDoc, deleteDoc, doc, serverTimestamp, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// كلمة مرور بسيطة للوحة التحكم (يمكنك تغييرها، ولحماية أعلى يفضل Firebase Auth)
+// كلمة مرور بسيطة للوحة التحكم (يمكنك تغييرها)
 const ADMIN_PASS = "123456";
+const DEFAULT_IMAGE = "https://placehold.co/300x200?text=Product";
 
 const adminLogin = document.getElementById("adminLogin");
 const adminApp = document.getElementById("adminApp");
+
+const prodImageFile = document.getElementById("prodImageFile");
+const prodImageUrlInput = document.getElementById("prodImage");
+const previewWrap = document.getElementById("prodImagePreviewWrap");
+const previewImg = document.getElementById("prodImagePreview");
+const clearImageBtn = document.getElementById("clearProdImageBtn");
+
+let uploadedImageDataUrl = "";
 
 if (sessionStorage.getItem("admin_auth") === "true") {
   showAdmin();
@@ -48,21 +57,78 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
+// ضغط الصورة في المتصفح لتناسب حد حجم مستند Firestore
+function compressImageToDataUrl(file, maxWidth = 800, quality = 0.72) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("تعذر قراءة الملف"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("الملف ليس صورة صالحة"));
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL("image/jpeg", quality);
+        if (dataUrl.length > 750_000) {
+          resolve(canvas.toDataURL("image/jpeg", 0.5));
+        } else {
+          resolve(dataUrl);
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+prodImageFile.addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    uploadedImageDataUrl = await compressImageToDataUrl(file);
+    prodImageUrlInput.value = "";
+    previewImg.src = uploadedImageDataUrl;
+    previewWrap.classList.remove("hidden");
+  } catch (err) {
+    alert(err.message);
+    prodImageFile.value = "";
+  }
+});
+
+function resetImageInputs() {
+  uploadedImageDataUrl = "";
+  prodImageFile.value = "";
+  prodImageUrlInput.value = "";
+  previewImg.src = "";
+  previewWrap.classList.add("hidden");
+}
+
+clearImageBtn.addEventListener("click", resetImageInputs);
+
 // 1. إدارة المنتجات
 document.getElementById("addProductForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const manualUrl = prodImageUrlInput.value.trim();
+  const finalImage = uploadedImageDataUrl || manualUrl || DEFAULT_IMAGE;
+
   const data = {
     name: document.getElementById("prodName").value.trim(),
     category: document.getElementById("prodCategory").value,
     retailPrice: Number(document.getElementById("prodRetail").value),
     wholesalePrice: Number(document.getElementById("prodWholesale").value),
-    imageUrl: document.getElementById("prodImage").value.trim() || "https://via.placeholder.com/300x200?text=Product",
+    imageUrl: finalImage,
     createdAt: serverTimestamp()
   };
 
   try {
     await addDoc(collection(db, "products"), data);
     e.target.reset();
+    resetImageInputs();
     loadProducts();
     alert("تم إضافة المنتج بنجاح!");
   } catch (err) {
@@ -72,17 +138,19 @@ document.getElementById("addProductForm").addEventListener("submit", async (e) =
 
 async function loadProducts() {
   const tbody = document.getElementById("productsTableBody");
-  tbody.innerHTML = "<tr><td colspan='5'>جاري التحميل...</td></tr>";
+  tbody.innerHTML = "<tr><td colspan='6'>جاري التحميل...</td></tr>";
   try {
     const snap = await getDocs(collection(db, "products"));
     if (snap.empty) {
-      tbody.innerHTML = "<tr><td colspan='5'>لا توجد منتجات مضافة بعد.</td></tr>";
+      tbody.innerHTML = "<tr><td colspan='6'>لا توجد منتجات مضافة بعد.</td></tr>";
       return;
     }
     tbody.innerHTML = snap.docs.map(d => {
       const p = d.data();
+      const imgSrc = p.imageUrl || DEFAULT_IMAGE;
       return `
         <tr>
+          <td><img src="${imgSrc}" alt="${p.name}" class="thumb-img" /></td>
           <td><strong>${p.name}</strong></td>
           <td>${p.category}</td>
           <td>${p.retailPrice} جنيه</td>
@@ -92,7 +160,7 @@ async function loadProducts() {
       `;
     }).join("");
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan='5'>تأكد من إعدادات Firebase: ${err.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan='6'>تأكد من إعدادات Firebase: ${err.message}</td></tr>`;
   }
 }
 
