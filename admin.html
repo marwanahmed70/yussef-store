@@ -12,10 +12,10 @@
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .admin-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
     .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
-    .form-grid input, .form-grid select { padding: 10px; border: 1px solid var(--border); border-radius: 10px; width: 100%; }
+    .form-grid input, .form-grid select { padding: 10px; border: 1px solid var(--border); border-radius: 10px; width: 100%; background: #fff; }
     .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 600px; }
-    th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; vertical-align: middle; }
     th { background: #f1f5f9; font-weight: 700; }
     .btn-danger { background: #ef4444; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
     .badge { padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
@@ -24,6 +24,9 @@
     .order-items-list { font-size: 0.82rem; color: var(--muted); list-style: none; }
     .login-box { max-width: 380px; margin: 100px auto; text-align: center; }
     .login-box input { width: 100%; padding: 12px; margin: 12px 0; border: 1px solid var(--border); border-radius: 10px; }
+    .thumb-img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    .preview-wrap { margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+    .preview-img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
   </style>
 </head>
 <body>
@@ -71,8 +74,15 @@
               </select>
               <input type="number" id="prodRetail" placeholder="سعر القطاعي (جنيه)" required min="1" />
               <input type="number" id="prodWholesale" placeholder="سعر الجملة (جنيه)" required min="1" />
-              <input type="url" id="prodImage" placeholder="رابط صورة المنتج (اختياري)" />
+              <input type="file" id="prodImageFile" accept="image/*" />
+              <input type="url" id="prodImage" placeholder="أو ضع رابط صورة (اختياري)" />
             </div>
+
+            <div id="prodImagePreviewWrap" class="preview-wrap hidden">
+              <img id="prodImagePreview" src="" alt="معاينة" class="preview-img" />
+              <button type="button" id="clearProdImageBtn" class="btn-secondary">إزالة الصورة</button>
+            </div>
+
             <button type="submit" class="btn-primary">حفظ المنتج في المتجر</button>
           </form>
         </div>
@@ -82,6 +92,7 @@
           <table>
             <thead>
               <tr>
+                <th>الصورة</th>
                 <th>المنتج</th>
                 <th>القسم</th>
                 <th>سعر القطاعي</th>
