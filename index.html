@@ -3,127 +3,163 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>متجر إكسسوارات الموبايل</title>
+  <title>لوحة تحكم أبو عايد</title>
+  <link rel="icon" href="logo.jpeg" />
   <link rel="stylesheet" href="style.css" />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    .admin-tabs { display: flex; gap: 10px; margin: 20px 0; flex-wrap: wrap; }
+    .tab-btn { padding: 10px 20px; border: 1px solid var(--border); background: var(--card); border-radius: 10px; cursor: pointer; font-weight: 700; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .admin-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
+    .form-grid input, .form-grid select { padding: 10px; border: 1px solid var(--border); border-radius: 10px; width: 100%; background: #fff; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td { padding: 12px; border-bottom: 1px solid var(--border); text-align: right; font-size: 0.9rem; vertical-align: middle; }
+    th { background: #f1f5f9; font-weight: 700; }
+    .btn-danger { background: #ef4444; color: #fff; border: none; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .badge { padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; }
+    .badge-retail { background: #dbeafe; color: #1e40af; }
+    .badge-wholesale { background: #dcfce7; color: #166534; }
+    .order-items-list { font-size: 0.82rem; color: var(--muted); list-style: none; }
+    .login-box { max-width: 380px; margin: 80px auto; text-align: center; }
+    .login-box input { width: 100%; padding: 12px; margin: 12px 0; border: 1px solid var(--border); border-radius: 10px; }
+    .brand-logo-wrap { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 44px; height: 44px; object-fit: cover; border-radius: 10px; }
+    .login-logo { width: 110px; height: 110px; object-fit: cover; border-radius: 18px; margin-bottom: 12px; }
+    .thumb-img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+    .preview-wrap { margin-bottom: 12px; display: flex; align-items: center; gap: 12px; }
+    .preview-img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+  </style>
 </head>
 <body>
 
-  <!-- نافذة البداية: اختيار نوع العميل (زبون / محل) -->
-  <div id="roleModal" class="modal-overlay hidden">
-    <div class="modal-card">
-      <h2>أهلاً بك في متجرنا</h2>
-      <p>من فضلك اختر نوع الحساب لعرض الأسعار المناسبة لك:</p>
+  <!-- شاشة دخول الأدمن البسيطة -->
+  <div id="adminLogin" class="admin-card login-box">
+    <img src="logo.jpg" alt="أبو عايد" class="login-logo" />
+    <h2>لوحة تحكم أبو عايد</h2>
+    <p style="color:var(--muted);font-size:0.85rem;">أدخل كلمة مرور الإدارة</p>
+    <input type="password" id="adminPassInput" placeholder="كلمة المرور" />
+    <button id="adminLoginBtn" class="btn-primary" style="width:100%;">دخول</button>
+  </div>
 
-      <div id="roleSelection" class="role-buttons">
-        <button id="btnSelectRetail" class="role-btn">
-          <span class="icon">👤</span>
-          <strong>زبون (قطاعي)</strong>
-          <small>تصفح مباشر بأسعار القطاعي</small>
-        </button>
-
-        <button id="btnSelectWholesale" class="role-btn wholesale">
-          <span class="icon">🏪</span>
-          <strong>محل / تاجر (جملة)</strong>
-          <small>سجّل بيانات محلك لعرض أسعار الجملة</small>
-        </button>
-      </div>
-
-      <!-- نموذج تسجيل بيانات المحل -->
-      <form id="shopForm" class="shop-form hidden">
-        <h3>بيانات المحل</h3>
-        <input type="text" id="shopName" placeholder="اسم المحل" required />
-        <input type="text" id="ownerName" placeholder="اسم صاحب المحل / المسؤول" required />
-        <input type="tel" id="shopPhone" placeholder="رقم الموبايل (واتساب)" required />
-        <input type="text" id="shopAddress" placeholder="عنوان / مكان المحل بالتفصيل" required />
-        <div class="form-actions">
-          <button type="submit" class="btn-primary">دخول بأسعار الجملة</button>
-          <button type="button" id="btnBackToRoles" class="btn-secondary">رجوع</button>
+  <!-- محتوى لوحة التحكم -->
+  <div id="adminApp" class="hidden">
+    <header class="header">
+      <div class="container header-content">
+        <div class="logo brand-logo-wrap">
+          <img src="logo.jpg" alt="أبو عايد" class="brand-logo" />
+          <h1>أبو <span>عايد</span></h1>
         </div>
-      </form>
-    </div>
+        <div class="header-actions">
+          <a href="index.html" class="role-badge" style="text-decoration:none;">عرض المتجر ↗</a>
+          <button id="logoutBtn" class="btn-secondary">خروج</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- التبويبات -->
+      <div class="admin-tabs">
+        <button class="tab-btn active" data-tab="productsTab">إدارة المنتجات</button>
+        <button class="tab-btn" data-tab="ordersTab">الطلبات الواردة</button>
+        <button class="tab-btn" data-tab="shopsTab">المحلات المسجلة</button>
+      </div>
+
+      <!-- تبويب المنتجات -->
+      <section id="productsTab">
+        <div class="admin-card">
+          <h3 style="margin-bottom:14px;">إضافة منتج جديد</h3>
+          <form id="addProductForm">
+            <div class="form-grid">
+              <input type="text" id="prodName" placeholder="اسم المنتج (مثال: إيربودز برو)" required />
+              <select id="prodCategory" required>
+                <option value="شواحن">شواحن</option>
+                <option value="رأس شاحن">رأس شاحن</option>
+                <option value="كابلات">كابلات</option>
+                <option value="سماعات هاند فري">سماعات هاند فري</option>
+                <option value="سماعة طوق">سماعة طوق</option>
+                <option value="ايربودز">ايربودز</option>
+                <option value="هيد فون">هيد فون</option>
+                <option value="اسكرينات">اسكرينات</option>
+                <option value="هولدر">هولدر</option>
+                <option value="صبات">صبات</option>
+                <option value="بطاريات">بطاريات</option>
+                <option value="متنوعات">متنوعات</option>
+              </select>
+              <input type="number" id="prodRetail" placeholder="سعر القطاعي (جنيه)" required min="1" />
+              <input type="number" id="prodWholesale" placeholder="سعر الجملة (جنيه)" required min="1" />
+              <input type="file" id="prodImageFile" accept="image/*" />
+              <input type="url" id="prodImage" placeholder="أو ضع رابط صورة (اختياري)" />
+            </div>
+
+            <div id="prodImagePreviewWrap" class="preview-wrap hidden">
+              <img id="prodImagePreview" src="" alt="معاينة" class="preview-img" />
+              <button type="button" id="clearProdImageBtn" class="btn-secondary">إزالة الصورة</button>
+            </div>
+
+            <button type="submit" class="btn-primary">حفظ المنتج في المتجر</button>
+          </form>
+        </div>
+
+        <div class="admin-card table-wrap">
+          <h3 style="margin-bottom:14px;">المنتجات الحالية</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>الصورة</th>
+                <th>المنتج</th>
+                <th>القسم</th>
+                <th>سعر القطاعي</th>
+                <th>سعر الجملة</th>
+                <th>إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- تبويب الطلبات -->
+      <section id="ordersTab" class="hidden">
+        <div class="admin-card table-wrap">
+          <h3 style="margin-bottom:14px;">سجل الطلبات</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>نوع العميل</th>
+                <th>بيانات العميل / المحل</th>
+                <th>المنتجات</th>
+                <th>الإجمالي</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- تبويب المحلات -->
+      <section id="shopsTab" class="hidden">
+        <div class="admin-card table-wrap">
+          <h3 style="margin-bottom:14px;">المحلات المسجلة</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>اسم المحل</th>
+                <th>المسؤول</th>
+                <th>رقم الهاتف</th>
+                <th>العنوان</th>
+              </tr>
+            </thead>
+            <tbody id="shopsTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
   </div>
 
-  <!-- الهيدر -->
-  <header class="header">
-    <div class="container header-content">
-      <div class="logo">
-        <h1>إكسسواري <span>Store</span></h1>
-      </div>
-
-      <div class="header-actions">
-        <button id="switchRoleBtn" class="role-badge">نوع الحساب: ...</button>
-        <button id="openCartBtn" class="cart-btn">
-          🛒 السلة <span id="cartCount">0</span>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <!-- البحث والأقسام -->
-  <section class="filters container">
-    <input type="text" id="searchInput" placeholder="ابحث عن سماعة، شاحن، كابل..." />
-    <div class="categories" id="categoryTabs">
-      <button class="cat-btn active" data-cat="all">الكل</button>
-      <button class="cat-btn" data-cat="إيربودز">إيربودز</button>
-      <button class="cat-btn" data-cat="سماعات">سماعات</button>
-      <button class="cat-btn" data-cat="شواحن">شواحن</button>
-      <button class="cat-btn" data-cat="كابلات">كابلات ووصلات</button>
-    </div>
-  </section>
-
-  <!-- شبكة المنتجات -->
-  <main class="container">
-    <div id="productsGrid" class="products-grid">
-      <!-- المنتجات هتتحمل هنا من Firebase -->
-    </div>
-  </main>
-
-  <!-- سلة التسوق الجانبية (Drawer) -->
-  <aside id="cartDrawer" class="cart-drawer hidden">
-    <div class="cart-header">
-      <h3>سلة المشتريات</h3>
-      <button id="closeCartBtn" class="close-btn">×</button>
-    </div>
-
-    <div id="cartItems" class="cart-items"></div>
-
-    <div class="cart-footer">
-      <div class="cart-total">
-        <span>الإجمالي:</span>
-        <strong id="cartTotalPrice">0 جنيه</strong>
-      </div>
-
-      <!-- بيانات الزبون العادي عند إتمام الطلب (تظهر فقط للقطاعي) -->
-      <div id="retailCheckoutFields" class="checkout-fields">
-        <input type="text" id="customerName" placeholder="الاسم بالكامل" />
-        <input type="tel" id="customerPhone" placeholder="رقم الموبايل" />
-        <input type="text" id="customerAddress" placeholder="عنوان التوصيل" />
-      </div>
-
-      <button id="checkoutWhatsAppBtn" class="btn-whatsapp">
-        إتمام الطلب عبر واتساب
-      </button>
-    </div>
-  </aside>
-  <div id="cartOverlay" class="drawer-overlay hidden"></div>
-
-  <!-- ويدجت شات واتساب عائم -->
-  <div class="wa-widget">
-    <div id="waBox" class="wa-box hidden">
-      <div class="wa-box-header">
-        <span>تواصل معنا مباشرة</span>
-        <button id="closeWaBox">×</button>
-      </div>
-      <div class="wa-box-body">
-        <p>أهلاً بك! عندك استفسار عن منتج أو سعر جملة؟ اكتب رسالتك وهتفتح فوراً على واتساب.</p>
-        <textarea id="waQuickMsg" rows="3" placeholder="اكتب استفسارك هنا..."></textarea>
-        <button id="sendWaQuickBtn" class="btn-whatsapp">إرسال على واتساب</button>
-      </div>
-    </div>
-    <button id="toggleWaBtn" class="wa-float-btn" title="تواصل واتساب">💬</button>
-  </div>
-
-  <script type="module" src="app.js"></script>
+  <script type="module" src="admin.js"></script>
 </body>
 </html>
