@@ -1,306 +1,318 @@
 // app.js
 import { db } from "./firebase-config.js";
-import { collection, getDocs, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+  collection, getDocs, addDoc, serverTimestamp, query, orderBy
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// ضع رقم واتساب صاحب الشغل هنا بصيغة دولية بدون + أو أصفار في البداية
-const OWNER_WHATSAPP = "201000000000";
+const DEFAULT_IMAGE = "https://placehold.co/300x200?text=Product";
 
 let products = [];
-let cart = JSON.parse(localStorage.getItem("store_cart") || "[]");
-let userRole = localStorage.getItem("store_role") || null; // 'retail' | 'wholesale'
-let shopData = JSON.parse(localStorage.getItem("store_shop_data") || "null");
-let activeCategory = "all";
+let cart = JSON.parse(localStorage.getItem("abu_ayed_cart") || "[]");
+let currentRole = localStorage.getItem("abu_ayed_role") || "retail"; // retail | wholesale
+let shopProfile = JSON.parse(localStorage.getItem("abu_ayed_shop") || "null");
+let selectedCategory = "all";
+let searchQuery = "";
 
-// بيانات تجريبية احتياطية لو كولكشن products لسه فاضي في Firebase
-const fallbackProducts = [
-  { id: "p1", name: "إيربودز برو 2 ماستر", category: "إيربودز", retailPrice: 650, wholesalePrice: 480, imageUrl: "https://via.placeholder.com/300x200?text=AirPods+Pro" },
-  { id: "p2", name: "شاحن سريع 20W Type-C", category: "شواحن", retailPrice: 350, wholesalePrice: 240, imageUrl: "https://via.placeholder.com/300x200?text=Charger+20W" },
-  { id: "p3", name: "كابل أصلي Type-C إلى Lightning", category: "كابلات", retailPrice: 180, wholesalePrice: 110, imageUrl: "https://via.placeholder.com/300x200?text=Cable" },
-  { id: "p4", name: "سماعة سلك ستيريو", category: "سماعات", retailPrice: 150, wholesalePrice: 90, imageUrl: "https://via.placeholder.com/300x200?text=Headset" }
-];
-
-// عناصر الواجهة
-const roleModal = document.getElementById("roleModal");
-const roleSelection = document.getElementById("roleSelection");
-const shopForm = document.getElementById("shopForm");
-const switchRoleBtn = document.getElementById("switchRoleBtn");
 const productsGrid = document.getElementById("productsGrid");
-const searchInput = document.getElementById("searchInput");
 const cartDrawer = document.getElementById("cartDrawer");
-const cartOverlay = document.getElementById("cartOverlay");
-const cartItemsEl = document.getElementById("cartItems");
-const cartCountEl = document.getElementById("cartCount");
-const cartTotalPriceEl = document.getElementById("cartTotalPrice");
-const retailCheckoutFields = document.getElementById("retailCheckoutFields");
+const overlay = document.getElementById("overlay");
 
-// التحقق من نوع الحساب عند فتح الموقع
-function initRole() {
-  if (!userRole) {
-    roleModal.classList.remove("hidden");
-  } else {
-    updateRoleUI();
-  }
-}
+init();
 
-function updateRoleUI() {
-  if (userRole === "wholesale" && shopData) {
-    switchRoleBtn.textContent = `🏪 حساب محل: ${shopData.shopName} (تغيير)`;
-    retailCheckoutFields.classList.add("hidden");
-  } else {
-    switchRoleBtn.textContent = "👤 حساب زبون - قطاعي (تغيير)";
-    retailCheckoutFields.classList.remove("hidden");
-  }
-  renderProducts();
-  renderCart();
-}
-
-// اختيار زبون عادي
-document.getElementById("btnSelectRetail").addEventListener("click", () => {
-  userRole = "retail";
-  localStorage.setItem("store_role", "retail");
-  roleModal.classList.add("hidden");
+async function init() {
+  bindEvents();
   updateRoleUI();
-});
-
-// اختيار محل
-document.getElementById("btnSelectWholesale").addEventListener("click", () => {
-  roleSelection.classList.add("hidden");
-  shopForm.classList.remove("hidden");
-});
-
-document.getElementById("btnBackToRoles").addEventListener("click", () => {
-  shopForm.classList.add("hidden");
-  roleSelection.classList.remove("hidden");
-});
-
-switchRoleBtn.addEventListener("click", () => {
-  shopForm.classList.add("hidden");
-  roleSelection.classList.remove("hidden");
-  roleModal.classList.remove("hidden");
-});
-
-// حفظ بيانات المحل في Firebase
-shopForm.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const data = {
-    shopName: document.getElementById("shopName").value.trim(),
-    ownerName: document.getElementById("ownerName").value.trim(),
-    phone: document.getElementById("shopPhone").value.trim(),
-    address: document.getElementById("shopAddress").value.trim(),
-    createdAt: serverTimestamp()
-  };
-
-  try {
-    await addDoc(collection(db, "shops"), data);
-  } catch (err) {
-    console.warn("لم يتم الربط بـ Firebase بعد، سيتم الحفظ محلياً مؤقتاً:", err.message);
-  }
-
-  userRole = "wholesale";
-  shopData = data;
-  localStorage.setItem("store_role", "wholesale");
-  localStorage.setItem("store_shop_data", JSON.stringify(data));
-  roleModal.classList.add("hidden");
-  updateRoleUI();
-});
-
-// جلب المنتجات من Firebase
-async function fetchProducts() {
-  try {
-    const snap = await getDocs(collection(db, "products"));
-    if (!snap.empty) {
-      products = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    } else {
-      products = fallbackProducts;
-    }
-  } catch (err) {
-    console.warn("عرض بيانات تجريبية لعدم ضبط Firebase:", err.message);
-    products = fallbackProducts;
-  }
-  renderProducts();
+  updateCartUI();
+  await fetchProducts();
 }
 
-function getPrice(product) {
-  return userRole === "wholesale" ? Number(product.wholesalePrice) : Number(product.retailPrice);
-}
-
-// عرض المنتجات
-function renderProducts() {
-  const query = searchInput.value.trim().toLowerCase();
-  const filtered = products.filter(p => {
-    const matchCat = activeCategory === "all" || p.category === activeCategory;
-    const matchSearch = p.name.toLowerCase().includes(query);
-    return matchCat && matchSearch;
+function bindEvents() {
+  document.querySelectorAll(".cat-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedCategory = btn.dataset.category;
+      renderProducts();
+    });
   });
 
-  if (filtered.length === 0) {
-    productsGrid.innerHTML = `<p style="grid-column:1/-1;text-align:center;color:#64748b;">لا توجد منتجات مطابقة للبحث.</p>`;
+  document.getElementById("searchInput").addEventListener("input", (e) => {
+    searchQuery = e.target.value.trim().toLowerCase();
+    renderProducts();
+  });
+
+  document.getElementById("switchRoleBtn").addEventListener("click", () => {
+    if (currentRole === "wholesale") {
+      currentRole = "retail";
+      localStorage.setItem("abu_ayed_role", "retail");
+      updateRoleUI();
+      renderProducts();
+      updateCartUI();
+    } else {
+      openModal("shopModal");
+    }
+  });
+
+  document.getElementById("shopForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const shopData = {
+      shopName: document.getElementById("shopName").value.trim(),
+      ownerName: document.getElementById("ownerName").value.trim(),
+      phone: document.getElementById("shopPhone").value.trim(),
+      address: document.getElementById("shopAddress").value.trim(),
+      createdAt: serverTimestamp()
+    };
+
+    try {
+      await addDoc(collection(db, "shops"), shopData);
+      shopProfile = {
+        shopName: shopData.shopName,
+        ownerName: shopData.ownerName,
+        phone: shopData.phone,
+        address: shopData.address
+      };
+      localStorage.setItem("abu_ayed_shop", JSON.stringify(shopProfile));
+      currentRole = "wholesale";
+      localStorage.setItem("abu_ayed_role", "wholesale");
+      closeAllModals();
+      updateRoleUI();
+      renderProducts();
+      updateCartUI();
+      alert("تم تفعيل أسعار الجملة لمحل " + shopProfile.shopName);
+    } catch (err) {
+      alert("تعذر تسجيل بيانات المحل: " + err.message);
+    }
+  });
+
+  document.getElementById("cartBtn").addEventListener("click", () => {
+    cartDrawer.classList.remove("hidden");
+    overlay.classList.remove("hidden");
+  });
+
+  document.getElementById("closeCartBtn").addEventListener("click", closeCart);
+  overlay.addEventListener("click", () => {
+    closeCart();
+    closeAllModals();
+  });
+
+  document.querySelectorAll(".close-modal").forEach(btn => {
+    btn.addEventListener("click", closeAllModals);
+  });
+
+  document.getElementById("checkoutBtn").addEventListener("click", () => {
+    if (!cart.length) return alert("السلة فارغة");
+    renderCheckoutFields();
+    closeCart();
+    openModal("checkoutModal");
+  });
+
+  document.getElementById("checkoutForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!cart.length) return;
+
+    const isWholesale = currentRole === "wholesale";
+    const customerInfo = isWholesale
+      ? {
+          shopName: document.getElementById("custShopName").value.trim(),
+          ownerName: document.getElementById("custOwnerName").value.trim(),
+          phone: document.getElementById("custPhone").value.trim(),
+          address: document.getElementById("custAddress").value.trim()
+        }
+      : {
+          name: document.getElementById("custName").value.trim(),
+          phone: document.getElementById("custPhone").value.trim(),
+          address: document.getElementById("custAddress").value.trim()
+        };
+
+    const items = cart.map(item => {
+      const unitPrice = getUnitPrice(item);
+      return {
+        id: item.id,
+        name: item.name,
+        qty: item.qty,
+        unitPrice
+      };
+    });
+
+    const totalPrice = items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
+
+    try {
+      await addDoc(collection(db, "orders"), {
+        customerType: currentRole,
+        customerInfo,
+        items,
+        totalPrice,
+        notes: document.getElementById("orderNotes").value.trim(),
+        createdAt: serverTimestamp()
+      });
+
+      cart = [];
+      localStorage.setItem("abu_ayed_cart", "[]");
+      updateCartUI();
+      closeAllModals();
+      e.target.reset();
+      alert("تم إرسال طلبك بنجاح إلى متجر أبو عايد!");
+    } catch (err) {
+      alert("حدث خطأ أثناء إرسال الطلب: " + err.message);
+    }
+  });
+}
+
+async function fetchProducts() {
+  try {
+    const q = query(collection(db, "products"), orderBy("createdAt", "desc"));
+    const snap = await getDocs(q);
+    products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderProducts();
+  } catch (err) {
+    console.error(err);
+    productsGrid.innerHTML = "<p class='loading'>تعذر تحميل المنتجات حالياً.</p>";
+  }
+}
+
+function getUnitPrice(product) {
+  return currentRole === "wholesale"
+    ? Number(product.wholesalePrice || product.retailPrice || 0)
+    : Number(product.retailPrice || product.wholesalePrice || 0);
+}
+
+function renderProducts() {
+  const filtered = products.filter(p => {
+    const matchesCat = selectedCategory === "all" || p.category === selectedCategory;
+    const matchesSearch = !searchQuery
+      || (p.name || "").toLowerCase().includes(searchQuery)
+      || (p.category || "").toLowerCase().includes(searchQuery);
+    return matchesCat && matchesSearch;
+  });
+
+  if (!filtered.length) {
+    productsGrid.innerHTML = "<p class='loading'>لا توجد منتجات مطابقة لهذا القسم أو البحث.</p>";
     return;
   }
 
   productsGrid.innerHTML = filtered.map(p => {
-    const price = getPrice(p);
-    const label = userRole === "wholesale" ? "سعر جملة" : "سعر قطاعي";
+    const price = getUnitPrice(p);
+    const imgSrc = p.imageUrl || DEFAULT_IMAGE;
     return `
-      <div class="product-card">
-        <img src="${p.imageUrl || 'https://via.placeholder.com/300x200'}" alt="${p.name}" class="product-img" />
+      <article class="product-card">
+        <img src="${imgSrc}" alt="${p.name}" loading="lazy" />
         <div class="product-body">
-          <span class="product-cat">${p.category}</span>
+          <span class="product-cat">${p.category || "متنوعات"}</span>
           <h3 class="product-title">${p.name}</h3>
-          <div class="price-row">
-            <span class="product-price">${price} جنيه</span>
-            <span class="price-tag">${label}</span>
-          </div>
-          <button class="btn-add" onclick="window.addToCart('${p.id}')">أضف للسلة +</button>
+          <div class="product-price">${price} جنيه <span>(${currentRole === "wholesale" ? "جملة" : "قطاعي"})</span></div>
+          <button class="btn-primary full-width" onclick="window.addToCart('${p.id}')">أضف إلى السلة</button>
         </div>
-      </div>
+      </article>
     `;
   }).join("");
 }
 
-// البحث وتبديل الأقسام
-searchInput.addEventListener("input", renderProducts);
-document.querySelectorAll(".cat-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".cat-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    activeCategory = btn.dataset.cat;
-    renderProducts();
-  });
-});
-
-// إدارة السلة
 window.addToCart = (productId) => {
-  const existing = cart.find(item => item.id === productId);
+  const prod = products.find(p => p.id === productId);
+  if (!prod) return;
+  const existing = cart.find(i => i.id === productId);
   if (existing) {
     existing.qty += 1;
   } else {
-    cart.push({ id: productId, qty: 1 });
+    cart.push({
+      id: prod.id,
+      name: prod.name,
+      retailPrice: Number(prod.retailPrice || 0),
+      wholesalePrice: Number(prod.wholesalePrice || 0),
+      imageUrl: prod.imageUrl || DEFAULT_IMAGE,
+      qty: 1
+    });
   }
-  saveCart();
-  renderCart();
+  localStorage.setItem("abu_ayed_cart", JSON.stringify(cart));
+  updateCartUI();
 };
 
 window.changeQty = (productId, delta) => {
   const item = cart.find(i => i.id === productId);
   if (!item) return;
   item.qty += delta;
-  if (item.qty <= 0) cart = cart.filter(i => i.id !== productId);
-  saveCart();
-  renderCart();
+  if (item.qty <= 0) {
+    cart = cart.filter(i => i.id !== productId);
+  }
+  localStorage.setItem("abu_ayed_cart", JSON.stringify(cart));
+  updateCartUI();
 };
 
-function saveCart() {
-  localStorage.setItem("store_cart", JSON.stringify(cart));
-}
+function updateCartUI() {
+  const count = cart.reduce((sum, i) => sum + i.qty, 0);
+  document.getElementById("cartCount").textContent = count;
 
-function renderCart() {
-  const totalItems = cart.reduce((sum, i) => sum + i.qty, 0);
-  cartCountEl.textContent = totalItems;
-
-  if (cart.length === 0) {
-    cartItemsEl.innerHTML = `<p style="text-align:center;color:#64748b;margin-top:20px;">السلة فارغة حالياً.</p>`;
-    cartTotalPriceEl.textContent = "0 جنيه";
+  const container = document.getElementById("cartItems");
+  if (!cart.length) {
+    container.innerHTML = "<p style='color:var(--muted);text-align:center;'>السلة فارغة</p>";
+    document.getElementById("cartTotal").textContent = "0 جنيه";
     return;
   }
 
   let total = 0;
-  cartItemsEl.innerHTML = cart.map(item => {
-    const product = products.find(p => p.id === item.id);
-    if (!product) return "";
-    const price = getPrice(product);
-    total += price * item.qty;
+  container.innerHTML = cart.map(item => {
+    const unitPrice = getUnitPrice(item);
+    total += unitPrice * item.qty;
     return `
       <div class="cart-item">
-        <div class="cart-item-info">
-          <h4>${product.name}</h4>
-          <span>${price} جنيه للقطعة</span>
+        <img src="${item.imageUrl || DEFAULT_IMAGE}" alt="${item.name}" />
+        <div style="flex:1;">
+          <div><strong>${item.name}</strong></div>
+          <small>${unitPrice} جنيه × ${item.qty}</small>
         </div>
         <div class="qty-controls">
           <button onclick="window.changeQty('${item.id}', -1)">-</button>
-          <strong>${item.qty}</strong>
+          <span>${item.qty}</span>
           <button onclick="window.changeQty('${item.id}', 1)">+</button>
         </div>
       </div>
     `;
   }).join("");
 
-  cartTotalPriceEl.textContent = `${total} جنيه`;
+  document.getElementById("cartTotal").textContent = `${total} جنيه`;
 }
 
-// فتح وغلق السلة
-document.getElementById("openCartBtn").addEventListener("click", () => {
-  cartDrawer.classList.remove("hidden");
-  cartOverlay.classList.remove("hidden");
-});
-const closeCart = () => {
-  cartDrawer.classList.add("hidden");
-  cartOverlay.classList.add("hidden");
-};
-document.getElementById("closeCartBtn").addEventListener("click", closeCart);
-cartOverlay.addEventListener("click", closeCart);
-
-// إتمام الطلب: حفظ في Firebase + إرسال واتساب
-document.getElementById("checkoutWhatsAppBtn").addEventListener("click", async () => {
-  if (cart.length === 0) return alert("السلة فارغة!");
-
-  let customerInfo = {};
-  if (userRole === "wholesale" && shopData) {
-    customerInfo = shopData;
+function renderCheckoutFields() {
+  const box = document.getElementById("customerFields");
+  if (currentRole === "wholesale") {
+    box.innerHTML = `
+      <input type="text" id="custShopName" placeholder="اسم المحل" value="${shopProfile?.shopName || ""}" required />
+      <input type="text" id="custOwnerName" placeholder="اسم المسؤول" value="${shopProfile?.ownerName || ""}" required />
+      <input type="tel" id="custPhone" placeholder="رقم الهاتف" value="${shopProfile?.phone || ""}" required />
+      <input type="text" id="custAddress" placeholder="العنوان" value="${shopProfile?.address || ""}" required />
+    `;
   } else {
-    const name = document.getElementById("customerName").value.trim();
-    const phone = document.getElementById("customerPhone").value.trim();
-    const address = document.getElementById("customerAddress").value.trim();
-    if (!name || !phone || !address) return alert("من فضلك أكمل الاسم ورقم الموبايل والعنوان.");
-    customerInfo = { name, phone, address };
+    box.innerHTML = `
+      <input type="text" id="custName" placeholder="الاسم بالكامل" required />
+      <input type="tel" id="custPhone" placeholder="رقم الهاتف / واتساب" required />
+      <input type="text" id="custAddress" placeholder="العنوان بالتفصيل" required />
+    `;
   }
+}
 
-  let total = 0;
-  const orderItems = cart.map(item => {
-    const p = products.find(prod => prod.id === item.id);
-    const price = getPrice(p);
-    total += price * item.qty;
-    return { id: p.id, name: p.name, qty: item.qty, unitPrice: price };
-  });
-
-  // حفظ الطلب في Firebase
-  try {
-    await addDoc(collection(db, "orders"), {
-      customerType: userRole,
-      customerInfo,
-      items: orderItems,
-      totalPrice: total,
-      status: "new",
-      createdAt: serverTimestamp()
-    });
-  } catch (err) {
-    console.warn("لم يتم حفظ الأوردر في Firebase بعد:", err.message);
+function updateRoleUI() {
+  const badge = document.getElementById("userRoleBadge");
+  const btn = document.getElementById("switchRoleBtn");
+  if (currentRole === "wholesale") {
+    badge.textContent = `وضع: محل (${shopProfile?.shopName || "جملة"})`;
+    btn.textContent = "العودة لأسعار القطاعي";
+  } else {
+    badge.textContent = "وضع: زبون (قطاعي)";
+    btn.textContent = "دخول أصحاب المحلات (جملة)";
   }
+}
 
-  // تجهيز رسالة الواتساب
-  let message = userRole === "wholesale"
-    ? `🏪 *طلب جملة (محل)*\n*اسم المحل:* ${shopData.shopName}\n*المسؤول:* ${shopData.ownerName}\n*الهاتف:* ${shopData.phone}\n*العنوان:* ${shopData.address}\n`
-    : `👤 *طلب زبون (قطاعي)*\n*الاسم:* ${customerInfo.name}\n*الهاتف:* ${customerInfo.phone}\n*العنوان:* ${customerInfo.address}\n`;
+function openModal(id) {
+  document.getElementById(id).classList.remove("hidden");
+  overlay.classList.remove("hidden");
+}
 
-  message += `----------------\n*المنتجات:*\n`;
-  orderItems.forEach(item => {
-    message += `- ${item.qty}x ${item.name} (${item.unitPrice} ج)\n`;
-  });
-  message += `----------------\n*الإجمالي:* ${total} جنيه`;
+function closeAllModals() {
+  document.querySelectorAll(".modal").forEach(m => m.classList.add("hidden"));
+  overlay.classList.add("hidden");
+}
 
-  const waUrl = `https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(message)}`;
-  window.open(waUrl, "_blank");
-});
-
-// ويدجت شات الواتساب العائم
-const waBox = document.getElementById("waBox");
-document.getElementById("toggleWaBtn").addEventListener("click", () => waBox.classList.toggle("hidden"));
-document.getElementById("closeWaBox").addEventListener("click", () => waBox.classList.add("hidden"));
-document.getElementById("sendWaQuickBtn").addEventListener("click", () => {
-  const msg = document.getElementById("waQuickMsg").value.trim() || "السلام عليكم، أستفسر عن المنتجات المتاحة.";
-  window.open(`https://wa.me/${OWNER_WHATSAPP}?text=${encodeURIComponent(msg)}`, "_blank");
-});
-
-// تشغيل التطبيق
-initRole();
-fetchProducts();
+function closeCart() {
+  cartDrawer.classList.add("hidden");
+  overlay.classList.add("hidden");
+}
