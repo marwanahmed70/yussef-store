@@ -5,6 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const DEFAULT_IMAGE = "https://placehold.co/300x200?text=Product";
+const WHATSAPP_NUMBER = "201000234458"; // استبدله برقم واتساب أبو عايد الدولي (بدون + أو أصفار بادئة)
 
 let products = [];
 let cart = JSON.parse(localStorage.getItem("abu_ayed_cart") || "[]");
@@ -20,6 +21,9 @@ const overlay = document.getElementById("overlay");
 init();
 
 async function init() {
+  const waLink = document.getElementById("directWhatsappLink");
+  if (waLink) waLink.href = `https://wa.me/${WHATSAPP_NUMBER}`;
+
   bindEvents();
   updateRoleUI();
   updateCartUI();
@@ -135,6 +139,7 @@ function bindEvents() {
     });
 
     const totalPrice = items.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
+    const notes = document.getElementById("orderNotes").value.trim();
 
     try {
       await addDoc(collection(db, "orders"), {
@@ -142,9 +147,28 @@ function bindEvents() {
         customerInfo,
         items,
         totalPrice,
-        notes: document.getElementById("orderNotes").value.trim(),
+        notes,
         createdAt: serverTimestamp()
       });
+
+      const shouldOpenWa = document.getElementById("sendWhatsappCheck")?.checked;
+      if (shouldOpenWa) {
+        const lines = items.map(i => `• ${i.qty}x ${i.name} (${i.unitPrice} ج)`).join("\n");
+        const clientLabel = isWholesale
+          ? `محل: ${customerInfo.shopName} (${customerInfo.ownerName})`
+          : `عميل: ${customerInfo.name}`;
+        const notesLine = notes ? `\nملاحظات: ${notes}` : "";
+        const msg =
+          `طلب جديد - أبو عايد\n` +
+          `${clientLabel}\n` +
+          `الهاتف: ${customerInfo.phone}\n` +
+          `العنوان: ${customerInfo.address}${notesLine}\n\n` +
+          `المنتجات:\n${lines}\n\n` +
+          `الإجمالي: ${totalPrice} جنيه`;
+
+        const waUrl = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(msg)}`;
+        window.open(waUrl, "_blank", "noopener");
+      }
 
       cart = [];
       localStorage.setItem("abu_ayed_cart", "[]");
