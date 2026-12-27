@@ -4,7 +4,7 @@ import {
   collection, getDocs, addDoc, deleteDoc, doc, serverTimestamp, query, orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// كلمة مرور بسيطة للوحة التحكم (يمكنك تغييرها)
+// كلمة مرور بسيطة للوحة التحكم (غيّرها قبل التسليم النهائي)
 const ADMIN_PASS = "123456";
 const DEFAULT_IMAGE = "https://placehold.co/300x200?text=Product";
 
@@ -113,26 +113,38 @@ clearImageBtn.addEventListener("click", resetImageInputs);
 // 1. إدارة المنتجات
 document.getElementById("addProductForm").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const manualUrl = prodImageUrlInput.value.trim();
-  const finalImage = uploadedImageDataUrl || manualUrl || DEFAULT_IMAGE;
-
-  const data = {
-    name: document.getElementById("prodName").value.trim(),
-    category: document.getElementById("prodCategory").value,
-    retailPrice: Number(document.getElementById("prodRetail").value),
-    wholesalePrice: Number(document.getElementById("prodWholesale").value),
-    imageUrl: finalImage,
-    createdAt: serverTimestamp()
-  };
+  const submitBtn = e.target.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = "جاري الحفظ...";
 
   try {
-    await addDoc(collection(db, "products"), data);
+    const manualUrl = prodImageUrlInput.value.trim();
+    const finalImage = uploadedImageDataUrl || manualUrl || DEFAULT_IMAGE;
+
+    const data = {
+      name: document.getElementById("prodName").value.trim(),
+      category: document.getElementById("prodCategory").value,
+      retailPrice: Number(document.getElementById("prodRetail").value),
+      wholesalePrice: Number(document.getElementById("prodWholesale").value),
+      imageUrl: finalImage,
+      createdAt: serverTimestamp()
+    };
+
+    const docRef = await Promise.race([
+      addDoc(collection(db, "products"), data),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("انتهت مهلة الاتصال بـ Firestore")), 12000))
+    ]);
+
     e.target.reset();
     resetImageInputs();
-    loadProducts();
-    alert("تم إضافة المنتج بنجاح!");
+    await loadProducts();
+    alert("تم إضافة المنتج بنجاح! ID: " + docRef.id);
   } catch (err) {
-    alert("خطأ في الاتصال بـ Firebase: " + err.message);
+    console.error("Save error:", err);
+    alert("فشل الحفظ: " + (err?.message || err));
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "حفظ المنتج في المتجر";
   }
 });
 
